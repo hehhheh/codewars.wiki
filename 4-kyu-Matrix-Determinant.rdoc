@@ -1,0 +1,32 @@
+def determinant(matrix):
+    if len(matrix)==1:
+        return matrix[0][0]
+    elif len(matrix)==2:
+        return matrix[0][0] * matrix[1][1]-matrix[0][1] * matrix[1][0]
+    else:
+        return determinant_Over(matrix)
+
+def determinant_Over(_matrix):
+    i,s=0,0
+    c = len(_matrix)
+    while i!=c:
+        if i%2==1:
+            s -= _matrix[0][i] * determinant(matrix_Minor(_matrix,i))
+        else:
+            s += _matrix[0][i] * determinant(matrix_Minor(_matrix,i))
+        i+=1
+    return s
+
+def matrix_Minor(__matrix,c):
+    templ = list()
+    if len(__matrix)<=2:
+        return __matrix
+    else:
+        for j in range(len(__matrix)):
+            l=list()
+            for k in range(len(__matrix)):
+                if j!=0 and k!=c:
+                    l.append(__matrix[j][k])
+            if len(l)!=0:
+                templ.append(l)
+        return templ
