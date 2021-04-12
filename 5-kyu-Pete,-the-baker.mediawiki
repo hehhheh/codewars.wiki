@@ -1,0 +1,9 @@
+def cakes(recipe, available):
+    count = 0
+    l = [0]*len(recipe)
+    for i in recipe:
+        for j in available:
+            if i==j:
+                l[count]=available[i]//recipe[j]
+                count+=1
+    return min(l)
