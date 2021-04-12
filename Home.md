@@ -1,1 +1,1 @@
-This wiki is for source code of codewars kata sharing.
+This wiki is for python code of codewars kata sharing.
