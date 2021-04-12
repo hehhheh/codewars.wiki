@@ -1,0 +1,36 @@
+def format_duration(seconds):
+    many,isMany="s",0
+    l,ls=[0]*5,["year","day","hour","minute","second"]
+    ands,shs = "and", ","
+    while seconds!=0:
+        if seconds>=(3600*24*365):
+            l[0]=seconds//(3600*24*365)
+            seconds=seconds%(3600*24*365)
+            isMany+=1
+        elif seconds>=(3600*24):
+            l[1]=seconds//(3600*24)
+            seconds=seconds%(3600*24)
+            isMany+=1
+        elif seconds>=3600:
+            l[2]=seconds//3600
+            seconds=seconds%3600
+            isMany+=1
+        elif seconds>=60:
+            l[3]=seconds//60
+            seconds=seconds%60
+            isMany+=1
+        else:
+            l[4]=seconds
+            seconds-=seconds
+            isMany+=1
+    if max(l)==0:
+        return "now"
+    else:
+        for i in range(len(ls)):
+            if l[i]>1:
+                ls[i]+=many
+        l=[str(l[i])+ " " + ls[i] for i in range(len(l)) if l[i]!=0]
+        if len(l)>2:
+            return ', '.join(l[:len(l)-1]) + " and " + l[len(l)-1]
+        else:
+            return ' and '.join(l)
