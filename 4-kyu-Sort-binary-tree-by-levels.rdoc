@@ -1,0 +1,20 @@
+def tree_by_levels(node):
+    l,d=[],0
+    if node:
+        l.append([d,node.value])
+        if node.left:
+            tree_by_levels_depth(d,node.left,l)
+        if node.right:
+            tree_by_levels_depth(d,node.right,l)
+    l=sorted(l,key=lambda i:i[0])
+    return [x[1] for x in l]
+
+def tree_by_levels_depth(d,node,l):
+    d+=1
+    l.append([d,node.value])
+    if node:
+        if node.left:
+            tree_by_levels_depth(d,node.left,l)
+        if node.right:
+            tree_by_levels_depth(d,node.right,l)
+    return l
