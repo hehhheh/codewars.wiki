@@ -1,0 +1,19 @@
+def next_smaller(n):
+    f=True
+    l=[int(i) for i in str(n)]
+    tv,tvi,tv2,tv2i=-1,-1,-1,-1
+    for i in range(len(l)-1,0,-1):
+        if l[i]<l[i-1] :
+            f=False
+            tv,tvi=l[i-1],i-1
+            break
+    if f: return -1
+    for i in range(tvi,len(l)):
+        if tv>l[i] and tv2<l[i]:
+            tv2,tv2i=l[i],i
+    if tvi!=0 or l[tv2i]!=0:
+        l[tvi],l[tv2i]=l[tv2i],l[tvi]
+    else:
+        return -1
+    l[tvi+1:] = sorted(l[tvi+1:],reverse=True)
+    return int(''.join(map(str,l)))
