@@ -1,1 +1,1 @@
-Welcome to the codewars wiki!
+This page is for source code of codewars kata sharing.
