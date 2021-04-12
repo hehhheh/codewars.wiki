@@ -1,0 +1,17 @@
+def valid_solution(board):
+    for i in range(len(board)//3):
+        for j in range(len(board)//3):
+            sums = 0
+            for k in range(len(board)//3):
+                for l in range(len(board)//3):
+                    #print(3*i+k,3*j+l)
+                    sums += board[3*i+k][3*j+l]
+            if sums!=45:
+                return False
+    for x in board:
+        if sum(x)!=45:
+            return False
+    for y in zip(*board):
+        if sum(y)!=45:
+            return False
+    return True
