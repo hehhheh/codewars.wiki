@@ -1,0 +1,10 @@
+import re
+
+def top_3_words(text):
+    l=[x.lower() for x in re.split("[^a-z'A-Z]", text) if x!= ""]
+    l=[x for x in l if len(x.replace("'",""))!=0]
+    d={i:l.count(i) for i in l}
+    l=sorted(d.items(),key=lambda i:i[1], reverse = True)
+    ll=len(l)
+    if ll>3:    ll=3
+    return [x[0] for x in l[:ll]]
