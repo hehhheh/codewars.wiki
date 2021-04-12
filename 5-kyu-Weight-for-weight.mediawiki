@@ -1,0 +1,7 @@
+def order_weight(strng):
+    if strng == "":
+        return ""
+    else:
+        strng=" ".join(sorted(strng.split(" ")))
+        w=[[i,sum(list(map(int,list(x))))] for i,x in enumerate(strng.split(" "))]
+        return " ".join([strng.split(" ")[x[0]] for x in sorted(w, key=lambda w: w[1])])
