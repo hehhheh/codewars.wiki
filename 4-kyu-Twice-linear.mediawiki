@@ -1,0 +1,29 @@
+def dbl_linear(n):
+    u=makeList(n)
+    return u[n]
+
+def makeList(n):
+    l=[1]
+    if n==1:
+        return l
+    else:
+        i,j=0,0
+        while len(l)<=n:
+            a,b=y(l[i]),z(l[j])
+            if a>b:
+                l.append(b)
+                j+=1
+            elif a<b:
+                l.append(a)
+                i+=1
+            else:
+                l.append(b)
+                i+=1
+                j+=1
+        return l
+
+def y(x):
+    return 2*x + 1
+
+def z(x):
+    return 3*x + 1
