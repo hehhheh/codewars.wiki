@@ -1,0 +1,475 @@
+var express = require('express');
+var router = express.Router();
+var parse = require('parse/node');
+var moment = require('moment');
+
+/* GET home page. */
+router.get('/', function(req, res, next) {
+    /*if (!(req.session.user_id)) {
+        // already logged in
+        console.log("redirect to menu because of not logged in");
+        res.redirect('/');
+        return;
+    }*/
+
+    let error = "error default";
+    let buildingCode = req.query.building;
+    let fromDate = req.query.fromdate;
+    let toDate = req.query.todate;
+
+    // Parse Class definition
+    let buildingClass = parse.Object.extend("DI_Building");
+    let insGroupClass = parse.Object.extend("DI_InspectionGroup");
+    let insStatusClass = parse.Object.extend("DI_InspectionStatus");
+    let insItemClass = parse.Object.extend("DI_InspectionItem");
+    let partTopClass = parse.Object.extend("DI_PartTop");
+    let partSecondClass = parse.Object.extend("DI_PartSecond");
+    let insMasterClass = parse.Object.extend("DI_InspectionMaster");
+    let judgementClass = parse.Object.extend("DI_Judgement");
+    let insTypeClass = parse.Object.extend("DI_InspectionType");
+    let memoClass = parse.Object.extend("DI_Memo");
+    let extraInfoClass = parse.Object.extend("DI_ExtraInfo");
+    let pictureClass = parse.Object.extend("DI_Picture");
+    let drawingClass = parse.Object.extend("DI_Drawing");
+
+    let results = new Array();
+    let debugInfos = new Array();
+
+    if (buildingCode == null || buildingCode.length == 0) {
+      res.json({
+        error: "E001: 物件指定がありません"
+      });
+    } else {
+      // get building's propertyNumber
+      var buildingQuery = new parse.Query(buildingClass);
+      var propertyNumber = -1;
+      buildingQuery.equalTo("buildingCode", buildingCode);
+      buildingQuery.find().then(function(buildingList) {
+        if (buildingList != null && buildingList.length > 0) {
+          propertyNumber = buildingList[0].get("propertyNumber");
+          debugInfos.push({ "propertyNumber" : propertyNumber });
+        }
+        if (propertyNumber < 0) {
+          res.json({
+            error: "E002: 該当する物件がありません"
+          });
+        } else {
+          // make date period
+          if (fromDate) {
+            var fromDateTimeStr = fromDate + " 00:00:00";
+            var fromDateTime = moment(fromDateTimeStr);
+            debugInfos.push({ "fromDate" : JSON.stringify(fromDateTime) });
+            if (toDate == null) {
+              toDate = fromDate;
+            }
+            var toDateTimeStr = toDate + " 23:59:59";
+            var toDateTime = moment(toDateTimeStr);
+            debugInfos.push({ "toDate" : JSON.stringify(toDateTime) });
+
+            // get inspectionGroup
+            var insGroupQuery = new parse.Query(insGroupClass);
+            insGroupQuery.equalTo("propertyNumber", propertyNumber);
+            insGroupQuery.find().then(function(insGroupList) {
+              if (insGroupList) {
+                debugInfos.push({"insSGroupListLength" : insGroupList.length });
+                for (let i = 0; i < insGroupList.length; i++) {
+                  var insGroupNumber = insGroupList[i].get("inspectionGroupNumber");
+                  // get inspectionStatus
+                  var insStatusQuery = new parse.Query(insStatusClass);
+                  insStatusQuery.equalTo("inspectionGroupNumber", insGroupNumber);
+                  insStatusQuery.greaterThanOrEqualTo("startDate", fromDateTime.toDate());
+                  insStatusQuery.lessThan("startDate", toDateTime.toDate());
+                  insStatusQuery.find().then(insStatusList => {
+
+                    if (insStatusList) {
+
+                      (async () => {
+
+                        debugInfos.push({"insStatusListLength" : insStatusList.length });
+
+                        for (let is = 0; is < insStatusList.length;is++) {
+                          let insStatus = insStatusList[is];
+                          let insStatusId = insStatus.get("inspectionStatusId");
+                          let startDate = insStatus.get("startDate");
+                          let finishDate = insStatus.get("finishDate");
+                          let insType = insStatus.get("inspectionType");
+                          let inspector = insStatus.get("inspector");
+                          let weather = insStatus.get("weather");
+                          // get inspectionItem (need partTop, partSecond and partMaster)
+
+                          let usedMemoIdList = new Array();
+                          // get judgements
+                          let judgementQuery = new parse.Query(judgementClass);
+                          judgementQuery.equalTo("inspectionStatusId", insStatusId);
+                          judgementQuery.notEqualTo("judgement", "良");
+                          let judgementResultCount = 0;
+                          let judgementResults = new Array();
+                          let judgementIndex = 0;
+                          do {
+                            judgementQuery.skip(100 * judgementIndex);
+                            let jResults = await judgementQuery.find();
+                            judgementResultCount = jResults.length;
+                            judgementResults = judgementResults.concat(jResults);
+                            judgementIndex++;
+                          } while(judgementResultCount == 100);
+
+                          // get memos
+                          let memoQuery = new parse.Query(memoClass);
+                          memoQuery.equalTo("inspectionStatusId", insStatusId);
+                          let memoResultCount = 0;
+                          let memoResults = new Array();
+                          let memoIndex = 0;
+                          do {
+                            memoQuery.skip(100 * memoIndex);
+                            let mResults = await memoQuery.find();
+                            memoResultCount = mResults.length;
+                            memoResults = memoResults.concat(mResults);
+                            memoIndex++;
+                          } while(memoResultCount == 100);
+
+                          // create json
+                          for (let j = 0; j < judgementResults.length; j++) {
+
+                            let judgement = judgementResults[j];
+
+                            let insItemNumber = judgement.get("inspectionItemNumber");
+
+                            let insItemQuery = new parse.Query(insItemClass);
+                            insItemQuery.equalTo("inspectionItemNumber", insItemNumber);
+                            let insItem = await insItemQuery.first();
+                            let topPartNum = insItem.get("topPartNumber");
+                            let secondPartNum = insItem.get("secondPartNumber");
+                            let insMasterNum = insItem.get("inspectionMasterNumber");
+                            // get partTop
+                            let partTopQuery = new parse.Query(partTopClass);
+                            partTopQuery.equalTo("partNumber", topPartNum);
+                            let partTop = await partTopQuery.first();
+                            let partTopName = partTop.get("partName");
+                            // get partSecond
+                            let partSecondQuery = new parse.Query(partSecondClass);
+                            partSecondQuery.equalTo("partNumber", secondPartNum);
+                            let partSecond = await partSecondQuery.first();
+                            let partSecondName = null;
+                            if (partSecond) {
+                              partSecondName = partSecond.get("partName");
+                            }
+                            // get inspectionMaster for inspectionDescription
+                            let insMasterQuery = new parse.Query(insMasterClass);
+                            insMasterQuery.equalTo("inspectionMasterNumber", insMasterNum);
+                            let insMaster = await insMasterQuery.first();
+                            let insDesc = insMaster.get("inspectionDescription");
+                            if (insDesc == null || insDesc.length == 0) {
+                              insDesc = insMaster.get("inspectionContent");
+                            }
+
+                            // get inspectionTypeNumber from master.
+                            let insTypeQuery = new parse.Query(insTypeClass);
+                            insTypeQuery.equalTo("inspectionTypeName", insType);
+                            let insTypeObj = await insTypeQuery.first();
+                            let insTypeNum = insTypeObj.get("inspectionTypeNumber");
+
+                            let resultJson;
+                            if (partSecondName) {
+                              resultJson = {
+                                "buildingCode" : buildingCode,
+                                "startDate" : startDate,
+                                "finishDate" : finishDate,
+                                "partTop" : partTopName,
+                                "topPartNumber" : topPartNum,
+                                "partSecond" : partSecondName,
+                                "secondPartNumber" : secondPartNum,
+                                "inspectionType" : insType,
+                                "inspectionTypeNumber" : insTypeNum,
+                                "inspector" : inspector,
+                                "weather" : weather,
+                                "inspectionItemNumber" : insItemNumber,
+                                "inspectionDescription" : insDesc,
+                                "inspectionMasterNumber" : insMasterNum,
+                                "judgement" : judgement.get("judgement")
+                              };
+                            } else {
+                              resultJson = {
+                                "buildingCode" : buildingCode,
+                                "startDate" : startDate,
+                                "finishDate" : finishDate,
+                                "partTop" : partTopName,
+                                "topPartNumber" : topPartNum,
+                                "inspectionType" : insType,
+                                "inspectionTypeNumber" : insTypeNum,
+                                "inspector" : inspector,
+                                "weather" : weather,
+                                "inspectionItemNumber" : insItemNumber,
+                                "inspectionDescription" : insDesc,
+                                "inspectionMasterNumber" : insMasterNum,
+                                "judgement" : judgement.get("judgement")
+                              };
+                            }
+                            // if memo exists, add it
+                            for (let m = 0; m < memoResults.length; m++) {
+                              let memo = memoResults[m];
+                              if (memo.get("inspectionItemNumber") == insItemNumber) {
+                                resultJson["memo"] = memo.get("memo");
+                                let memoId = memo.get("memoId");
+                                usedMemoIdList.push(memoId);
+                                // if pictures exist, then add them.
+                                let pictureQuery = new parse.Query(pictureClass);
+                                pictureQuery.equalTo("memoId", memoId);
+                                let pictureResults = await pictureQuery.find();
+                                if (pictureResults != null && pictureResults.length > 0) {
+                                  let pictures = new Array();
+                                  pictureResults.forEach(function(picture) {
+                                    let picType = picture.get("pictureType");
+                                    let pictureFile = picture.get("pictureFile");
+                                    let picJson = {
+                                      "pictureType" : picType,
+                                      "pictureUrl" : pictureFile.url(),
+                                      "pictureName" : "TBD"
+                                    };
+                                    pictures.push(picJson);
+                                  });
+                                  resultJson["pictures"] = pictures;
+                                }
+                                break;
+                              }
+                            }
+                            // add resultJson which has judgement except '良'.
+                            results.push(resultJson);
+                          }
+
+                          // add remaining memo.
+                          for (let m = 0; m < memoResults.length; m++) {
+                            let memo = memoResults[m];
+
+                            let isUsed = false;
+                            for (let i = 0; i < usedMemoIdList.length; i++) {
+                              if (memo.get("memoId") == usedMemoIdList[i]) {
+                                isUsed = true;
+                                break;
+                              }
+                            }
+                            if (!isUsed) {
+                              let insItemNumber = memo.get("inspectionItemNumber");
+
+                              let insItemQuery = new parse.Query(insItemClass);
+                              insItemQuery.equalTo("inspectionItemNumber", insItemNumber);
+                              let insItem = await insItemQuery.first();
+                              let topPartNum = insItem.get("topPartNumber");
+                              let secondPartNum = insItem.get("secondPartNumber");
+                              let insMasterNum = insItem.get("inspectionMasterNumber");
+                              // get partTop
+                              let partTopQuery = new parse.Query(partTopClass);
+                              partTopQuery.equalTo("partNumber", topPartNum);
+                              let partTop = await partTopQuery.first();
+                              let partTopName = partTop.get("partName");
+                              // get partSecond
+                              let partSecondQuery = new parse.Query(partSecondClass);
+                              partSecondQuery.equalTo("partNumber", secondPartNum);
+                              let partSecond = await partSecondQuery.first();
+                              let partSecondName = null;
+                              if (partSecond) {
+                                partSecondName = partSecond.get("partName");
+                              }
+                              // get inspectionMaster for inspectionDescription
+                              let insMasterQuery = new parse.Query(insMasterClass);
+                              insMasterQuery.equalTo("inspectionMasterNumber", insMasterNum);
+                              let insMaster = await insMasterQuery.first();
+                              let insDesc = insMaster.get("inspectionDescription");
+                              if (insDesc == null || insDesc.length == 0) {
+                                insDesc = insMaster.get("inspectionContent");
+                              }
+
+                              // get inspectionTypeNumber from master.
+                              let insTypeQuery = new parse.Query(insTypeClass);
+                              insTypeQuery.equalTo("inspectionTypeName", insType);
+                              let insTypeObj = await insTypeQuery.first();
+                              let insTypeNum = insTypeObj.get("inspectionTypeNumber");
+
+                              let resultJson;
+                              if (partSecondName) {
+                                resultJson = {
+                                  "buildingCode" : buildingCode,
+                                  "startDate" : startDate,
+                                  "finishDate" : finishDate,
+                                  "partTop" : partTopName,
+                                  "topPartNumber" : topPartNum,
+                                  "partSecond" : partSecondName,
+                                  "secondPartNumber" : secondPartNum,
+                                  "inspectionType" : insType,
+                                  "inspectionTypeNumber" : insTypeNum,
+                                  "inspector" : inspector,
+                                  "weather" : weather,
+                                  "inspectionItemNumber" : insItemNumber,
+                                  "inspectionDescription" : insDesc,
+                                  "inspectionMasterNumber" : insMasterNum,
+                                };
+                              } else {
+                                resultJson = {
+                                  "buildingCode" : buildingCode,
+                                  "startDate" : startDate,
+                                  "finishDate" : finishDate,
+                                  "partTop" : partTopName,
+                                  "topPartNumber" : topPartNum,
+                                  "inspectionType" : insType,
+                                  "inspectionTypeNumber" : insTypeNum,
+                                  "inspector" : inspector,
+                                  "weather" : weather,
+                                  "inspectionItemNumber" : insItemNumber,
+                                  "inspectionDescription" : insDesc,
+                                  "inspectionMasterNumber" : insMasterNum,
+                                };
+                              }
+                              // check judgement
+                              let judgeQuery = new parse.Query(judgementClass);
+                              judgeQuery.equalTo("inspectionStatusId", insStatusId);
+                              judgeQuery.equalTo("inspectionItemNumber", insItemNumber);
+                              let judgeForMemo = await judgeQuery.first();
+                              if (judgeForMemo != null) {
+                                resultJson["judgement"]= "良";
+                              } else {
+                                resultJson["judgement"]= "未";
+                              }
+                              // add memo
+                              resultJson["memo"] = memo.get("memo");
+                              let memoId = memo.get("memoId");
+                              // if pictures exist, then add them.
+                              let pictureQuery = new parse.Query(pictureClass);
+                              pictureQuery.equalTo("memoId", memoId);
+                              let pictureResults = await pictureQuery.find();
+                              if (pictureResults != null && pictureResults.length > 0) {
+                                let pictures = new Array();
+                                pictureResults.forEach(function(picture) {
+                                  let picType = picture.get("pictureType");
+                                  let pictureFile = picture.get("pictureFile");
+                                  let picJson = {
+                                    "pictureType" : picType,
+                                    "pictureUrl" : pictureFile.url(),
+                                    "pinctureName" : "TBD"
+                                  };
+                                  pictures.push(picJson);
+                                });
+                                resultJson["pictures"] = pictures;
+                              }
+                              // add resultJson which has judgement except '良'.
+                              results.push(resultJson);
+                            }
+                          }
+
+                          // ExtraInfo
+                          let extraInfoQuery = new parse.Query(extraInfoClass);
+                          extraInfoQuery.equalTo("inspectionStatusId", insStatusId);
+                          extraInfoQuery.ascending("createdAt");
+                          let extraInfos = await extraInfoQuery.find();
+                          if (extraInfos != null && extraInfos.length > 0) {
+                            let prevExtraInfoId = -1;
+                            let pinNumber = 1;
+                            for (let e = 0; e < extraInfos.length; e++) {
+                              let extraInfo = extraInfos[e];
+
+                              let curExtraInfoId = extraInfo.get("extraInfoId");
+                              if (curExtraInfoId == prevExtraInfoId) {
+                                pinNumber++;
+                              } else {
+                                pinNumber = 1;
+                              }
+                              prevExtraInfoId = curExtraInfoId;
+
+                              // get inspectionTypeNumber from master.
+                              let insTypeQuery = new parse.Query(insTypeClass);
+                              insTypeQuery.equalTo("inspectionTypeName", insType);
+                              let insTypeObj = await insTypeQuery.first();
+                              let insTypeNum = insTypeObj.get("inspectionTypeNumber");
+
+                              // make results
+                              let resultJson = {
+                                "buildingCode" : buildingCode,
+                                "startDate" : startDate,
+                                "finishDate" : finishDate,
+                                "inspectionType" : insType,
+                                "inspectionTypeNumber" : insTypeNum,
+                                "inspector" : inspector,
+                                "weather" : weather,
+                                "pinNumber" : pinNumber
+                              };
+                              // drawing ExtraInfo
+                              let drawingNumber = extraInfo.get("drawingNumber");
+                              if (drawingNumber != null && drawingNumber > 0) {
+                                let drawingQuery = new parse.Query(drawingClass);
+                                drawingQuery.equalTo("drawingNumber", drawingNumber);
+                                let drawing = await drawingQuery.first();
+                                resultJson["drawingName"] = drawing.get("name");
+                                // create drawing image with pin.
+                                // TODO:
+                                resultJson["pinDrawingImageUrl"] = "TBD";
+                              }
+                              let comment = extraInfo.get("comment");
+                              if (comment != null) {
+                                resultJson["comment"] = comment;
+                              }
+                              // if pictures exist, then add them.
+                              let pictureQuery = new parse.Query(pictureClass);
+                              pictureQuery.equalTo("extraInfoId", curExtraInfoId);
+                              let pictureResults = await pictureQuery.find();
+                              if (pictureResults != null && pictureResults.length > 0) {
+                                let pictures = new Array();
+                                pictureResults.forEach(function(picture) {
+                                  let picType = picture.get("pictureType");
+                                  let pictureFile = picture.get("pictureFile");
+                                  let picJson = {
+                                    "pictureType" : picType,
+                                    "pictureUrl" : pictureFile.url(),
+                                    "pictureName" : "TBD"
+                                  };
+                                  pictures.push(picJson);
+                                });
+                                resultJson["pictures"] = pictures;
+                              }
+                              // add resultJson which has judgement except '良'.
+                              results.push(resultJson);
+                            }
+                          }
+                        }
+                        res.json({
+                          results : results,
+                          //debugInfos : debugInfos
+                        });
+                      })().catch(next);
+                    } else {
+                      res.json({
+                        results : results,
+                        //debugInfos : debugInfos
+                      });
+                    }
+
+                  }).catch(next);
+
+                }
+              } else {
+                // no inspectionStatus
+                res.json({
+                  results : results, // this results is empty.
+                  //debugInfos : debugInfos
+                });
+              }
+            }).catch(next);
+          }
+        }
+
+      });
+
+    }
+
+    /*if (buildingCode) {
+      res.json({
+        buildingCode: buildingCode
+      });
+    } else {
+      res.json({
+        error: error
+      });
+    }*/
+
+});
+
+
+
+module.exports = router;
