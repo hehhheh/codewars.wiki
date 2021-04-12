@@ -1,0 +1,56 @@
+pad=[
+        [-1,-1,-1,-1,-1],
+        [-1,1,2,3,-1],
+        [-1,4,5,6,-1],
+        [-1,7,8,9,-1],
+        [-1,-1,0,-1,-1],
+        [-1,-1,-1,-1,-1]
+     ]
+
+def get_pins(observed):
+    t=[]
+    for xx in [int(xxx) for xxx in str(observed)]:
+        s=[]
+        xy=hasIJ(xx)
+        s.append(str(xx))
+        if hasUp(xy)!=-1:
+            s.append(str(hasUp(xy)))
+        if hasDown(xy)!=-1:
+            s.append(str(hasDown(xy)))
+        if hasLeft(xy)!=-1:
+            s.append(str(hasLeft(xy)))
+        if hasRight(xy)!=-1:
+            s.append(str(hasRight(xy)))
+        t.append(s)
+    if len(t)==1:
+        return s
+    else:
+        re=t[0]
+        while len(t)!=1:
+            t[0],re=re,t[0]
+            re=[]
+            for i in t[0]:
+                for j in t[1]:
+                    re.append(i+j)
+            t.remove(t[1])
+        return re
+
+def hasUp(xy):
+    return pad[xy[0]-1][xy[1]]
+
+def hasDown(xy):
+    return pad[xy[0]+1][xy[1]]
+
+def hasLeft(xy):
+    return pad[xy[0]][xy[1]-1]
+
+def hasRight(xy):
+    return pad[xy[0]][xy[1]+1]
+
+def hasIJ(x):
+    for i in range(len(pad)):
+        if x in pad[i]:     
+            for j in range(len(pad[i])):
+                if pad[i][j]==x:
+                    return [i,j]
+    return [-1,-1]
